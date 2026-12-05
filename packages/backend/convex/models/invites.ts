@@ -19,7 +19,7 @@ const toHex = (bytes: ArrayBuffer | Uint8Array) =>
 export const hashSecret = async (secret: string) =>
   toHex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret)));
 
-const newSecret = () => toHex(crypto.getRandomValues(new Uint8Array(32)));
+export const newSecret = () => toHex(crypto.getRandomValues(new Uint8Array(32)));
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 

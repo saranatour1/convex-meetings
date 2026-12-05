@@ -3,13 +3,16 @@ import { ConvexError } from "convex/values";
 import { components } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { env, type MutationCtx, type QueryCtx } from "../_generated/server";
+import { enforceRateLimit } from "../lib/rateLimits";
 import { parseOrThrow } from "../lib/validate";
 import {
   type AuthenticationResponse,
   type RegistrationResponse,
   toBase64Url,
 } from "../lib/webauthn";
+import { zToken } from "../tables/tokens";
 import { zVerifiedSession } from "../tables/verifiedSessions";
+import { findLiveToken, hashSecret, newSecret } from "./invites";
 
 export const VERIFY_SESSION_PURPOSE = "meetings:verifySession";
 const CEREMONY_TIMEOUT_MS = 9 * 60 * 1000;
@@ -152,4 +155,59 @@ export const finishVerify = async (
   if (result.userId !== userId) return { error: "PROTOCOL_ERROR" };
   await markVerified(ctx, sessionId);
   return { error: null };
+};
+
+export const PASSKEY_TICKET_MS = 5 * 60 * 1000;
+
+export const issuePasskeyTicket = async (
+  ctx: MutationCtx,
+  session: { userId: Id<"users">; sessionId: string },
+) => {
+  await enforceRateLimit(ctx, "passkeyTicket", session.userId);
+  const ticket = newSecret();
+  await ctx.db.insert(
+    "tokens",
+    parseOrThrow(zToken, {
+      value: await hashSecret(ticket),
+      expiresAt: Date.now() + PASSKEY_TICKET_MS,
+      session,
+    }),
+  );
+  return ticket;
+};
+
+const ticketSession = async (ctx: QueryCtx, ticket: string) => {
+  const token = await findLiveToken(ctx, ticket, Date.now());
+  if (!token?.session) throw new ConvexError("This passkey link has expired");
+  return { tokenId: token._id, session: token.session };
+};
+
+const spendTicket = async (
+  ctx: MutationCtx,
+  tokenId: Id<"tokens">,
+  result: { error: string | null },
+) => {
+  if (result.error === null) await ctx.db.delete("tokens", tokenId);
+  return result;
+};
+
+export const startTicketStep = async (ctx: MutationCtx, ticket: string) =>
+  startPasskeyStep(ctx, (await ticketSession(ctx, ticket)).session.userId);
+
+export const finishTicketEnroll = async (
+  ctx: MutationCtx,
+  ticket: string,
+  response: RegistrationResponse,
+) => {
+  const { tokenId, session } = await ticketSession(ctx, ticket);
+  return spendTicket(ctx, tokenId, await finishEnroll(ctx, session, response));
+};
+
+export const finishTicketVerify = async (
+  ctx: MutationCtx,
+  ticket: string,
+  response: AuthenticationResponse,
+) => {
+  const { tokenId, session } = await ticketSession(ctx, ticket);
+  return spendTicket(ctx, tokenId, await finishVerify(ctx, session, response));
 };

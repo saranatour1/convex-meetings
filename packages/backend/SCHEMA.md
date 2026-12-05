@@ -60,6 +60,7 @@ erDiagram
     string value
     number expiresAt
     id guestId FK "meetingGuests, optional"
+    object session "optional"
   }
   invites {
     id _id PK

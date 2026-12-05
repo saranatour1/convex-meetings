@@ -23,6 +23,7 @@ const rateLimiter = new RateLimiter(components.rateLimiter, {
   frameUpload: { kind: "token bucket", rate: 4, period: MINUTE, capacity: 4 },
   frameCheck: { kind: "token bucket", rate: 2, period: MINUTE, capacity: 1 },
   frameRecheck: { kind: "token bucket", rate: 6, period: MINUTE, capacity: 3 },
+  passkeyTicket: { kind: "token bucket", rate: 10, period: HOUR, capacity: 5 },
 });
 
 export type RateLimit = keyof NonNullable<typeof rateLimiter.limits>;

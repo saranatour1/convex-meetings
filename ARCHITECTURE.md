@@ -5,6 +5,7 @@
 | Package                                  | Owns                                                |
 | ---------------------------------------- | --------------------------------------------------- |
 | `apps/web` (`@meetings/web`)             | TanStack Start app: routes, layouts, features       |
+| `apps/mac` (Swift package `Meetings`)    | Native macOS app on the Convex Swift client         |
 | `packages/backend` (`@meetings/backend`) | Convex schema and functions, typed client API       |
 | `packages/ui` (`@meetings/ui`)           | COSS UI components, Kloq calendar, hooks, theme CSS |
 
@@ -182,6 +183,30 @@ Rules:
 - Allowed `useState`, until the data lives in Convex:
   - `features/meetings/invite-panel.tsx`: the local chat messages and composer draft.
   - COSS components' own internal state in `packages/ui`.
+
+## Mac app (`apps/mac`)
+
+A SwiftUI app for macOS 14 and later, built with SwiftPM (not part of the pnpm workspace). It talks to the same Convex deployment as the website through `ConvexMobile` from `convex-swift`, pinned exactly, which wraps the Convex Rust client. It calls the same public functions as the web app by name (`api/meetings:mine`), so the backend has no Mac-only queries.
+
+| Path                    | Contains                                                                                                                                     |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Sources/MeetingsCore/` | Everything testable without a window: config, function names, models, sign-in, session store, agenda, calendar grid, repeat rules, call page |
+| `Sources/Meetings/`     | SwiftUI scenes and views, the `AppModel`, `Navigator`, live subscriptions (`Live`), `CallModel` and the call window                          |
+| `Tests/`                | swift-testing tests for `MeetingsCore`                                                                                                       |
+| `scripts/`              | `bundle.sh` builds `build/Meetings.app` and signs it ad hoc; `test.sh` runs the tests, with Command Line Tools too                           |
+
+Rules:
+
+- The Convex and site URLs come from `ConvexURL` and `SiteURL` in `Info.plist` (filled by `bundle.sh` from `CONVEX_URL` and `SITE_URL`), then the same environment variables, then production. `AppConfig` resolves them.
+- Sign-in uses Convex Auth's own actions, not a Mac-only flow. Google and GitHub run in the default browser and come back to a loopback listener on `http://127.0.0.1:43117/auth` (RFC 8252, `LoopbackListener`), which is the only other origin in `allowedRedirectOrigins` (`api/auth.ts`); Convex Auth refuses custom URL schemes. The app then calls `completeSignInWithGoogle` or `completeSignInWithGithub` with the code and state. The development email form calls `signInWithUsernamePassword` and only shows when the deployment has `DEV_EMAIL_SIGN_IN=true`.
+- The access and refresh tokens live in the keychain (service `stream.convex-meetings.mac`). `SessionStore` refreshes the access token a minute before its `exp` through `refreshSession`, and clears the session when Convex Auth says it is gone. `MeetingsAuthProvider` hands tokens to `ConvexClientWithAuth`.
+- The passkey step needs WebAuthn for the site's origin, which a native app can't use without the site's associated domains. So `passkeys.ticket` (a `signedInMutation`) issues a one-time ticket for the app's session: a random secret whose SHA-256 is a `tokens` row with `session` set, valid 5 minutes and rate limited. The app opens `/native/passkey#ticket=<secret>` in the browser (the fragment never reaches the server or logs). That page runs the usual passkey step through `passkeys.startWithTicket` and `finishEnrollWithTicket` or `finishVerifyWithTicket`, which mark the app's session verified and spend the ticket. The app's `passkeys.step` subscription then moves on by itself.
+- Screens follow the website: Home (launchpad, live now, needs your reply, coming up by day, recaps), and a meeting page with the same header and the Overview, Chat, Transcript and Recaps tabs. The web keeps that state in the URL; the app has no URL, so `Navigator` holds the route and tab, and `HomeView` and the sidebar read it. Scheduling (`ScheduleSheet`) calls `meetings.create` with the fields the web form sends; editing stays on the web.
+- Calendar (`CalendarPage`, laid out by `CalendarGrid`): week and month views of `meetings.mine`, read 200 at a time like the web calendar, with its rules. Declined meetings are hidden unless shown, unanswered invites are dashed, and only your own one-off meetings that haven't ended can move. Dragging one, or its bottom edge, snaps to 15 minutes and calls `meetings.reschedule`; the new time shows at once and goes back, with the error in the toolbar, if the save fails. Double-clicking empty time (a day, in Month) opens `ScheduleSheet` at that slot. `Navigator` holds the view, the date and whether declined meetings show. `meetings.mine` returns a meeting's first time and its `rrule`, so `Recurrence` expands repeats the way `convex/lib/recurrence.ts` does, and its tests reuse that file's cases: change them together. Changing a repeat stays on the web.
+- Calls: RealtimeKit's native SDK is iOS-only, so each call window (`CallModel`) owns one `WKWebView` that loads a page bundled in the app (`CallPage`) with `loadHTMLString` and the base URL `http://127.0.0.1:43117/call`. That loopback origin makes it a secure context, and the window grants the camera and mic to that host only. Nothing needs to listen on the port during a call. The page runs RealtimeKit's web core with the token from `meetings.join` and draws only the video: a participant tile in the lobby, `rtk-grid` in the room. SwiftUI draws the lobby, header, dock and side panels around it, and the same web view moves between the lobby and the room. The page posts `state` (a `CallSnapshot`), `transcript`, `notice`, `left` and `error` to Swift; Swift sends `CallCommand`s back. Chat and the live transcript in the side panels are the Convex ones the website uses (`messages.list`, `messages.send`, `transcripts.live`, `transcripts.add`), and the window calls `calls.leftOnDevice` on leave or close, like the web call does. Annotations and snapshots stay on the web.
+- Camera and mic: the page starts RealtimeKit with both off, so people who can only listen are never asked. The app asks macOS itself (`SystemMedia`, AVFoundation) when a device is turned on, from the user's join settings once the first `CallSnapshot` says they may use it, or from a toggle, and only then tells the page to start it. `MediaProblem` combines macOS access with RealtimeKit's `mediaPermissions` (sent in the snapshot as `audioAccess` and `videoAccess`) to explain a blocked, busy or missing device, and a blocked one opens its Privacy & Security pane. Access is checked again whenever the app becomes active.
+- Pagination sizes are `Double`, because `ConvexMobile` encodes a Swift `Int` as a Convex `int64`, which `paginationOpts.numItems` refuses.
+- CI builds and tests the package on `macos-latest` (`.github/workflows/mac.yml`), only when `apps/mac` changes.
 
 ## AI participants (design, not built)
 
