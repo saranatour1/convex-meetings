@@ -26,9 +26,9 @@ struct MeetingsApp: App {
       if let request {
         CallWindow(request: request)
           .environment(model)
-          .frame(minWidth: 640, minHeight: 420)
+          .frame(minWidth: 760, minHeight: 480)
       }
     }
-    .defaultSize(width: 1100, height: 720)
+    .defaultSize(width: 1200, height: 760)
   }
 }

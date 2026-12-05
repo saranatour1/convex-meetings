@@ -7,21 +7,25 @@ struct HomeView: View {
   @State private var meetings = Live<Page<MyMeeting>>()
   @State private var viewer = Live<Viewer?>()
   @State private var unread = Live<Double>()
-  @State private var selection: String?
+  @State private var settings = Live<UserSettings>()
+  @State private var orgs = Live<Page<Org>>()
 
   var body: some View {
     NavigationSplitView {
-      TimelineView(.periodic(from: .now, by: 30)) { context in
-        sidebar(now: context.date)
+      TimelineView(.everyMinute) { context in
+        Sidebar(meetings: meetings.value?.page ?? [], now: context.date)
       }
-      .navigationSplitViewColumnWidth(min: 260, ideal: 300)
+      .navigationSplitViewColumnWidth(min: 220, ideal: 250)
     } detail: {
-      if let selection {
-        MeetingView(code: selection).id(selection)
-      } else {
-        ContentUnavailableView(
-          "Pick a meeting", systemImage: "video",
-          description: Text("Your live, upcoming and unanswered meetings are on the left."))
+      switch model.navigator.route {
+      case .meeting(let code):
+        MeetingView(code: code).id(code)
+      case .home, nil:
+        HomePage(
+          meetings: meetings.state,
+          viewer: viewer.value ?? nil,
+          org: Org.active(orgs.value?.page ?? [], settings: settings.value),
+          settings: settings.value)
       }
     }
     .toolbar {
@@ -38,86 +42,70 @@ struct HomeView: View {
         }
       }
     }
-    .task { await meetings.follow(model.client, Api.myMeetings, ["paginationOpts": Api.page(100)], onError: model.handle) }
+    .task {
+      await meetings.follow(
+        model.client, Api.myMeetings, ["paginationOpts": Api.page(100)], onError: model.handle)
+    }
     .task { await viewer.follow(model.client, Api.viewer) }
+    .task { await settings.follow(model.client, Api.settings, onError: model.handle) }
+    .task {
+      await orgs.follow(
+        model.client, Api.myOrgs, ["paginationOpts": Api.page(50)], onError: model.handle)
+    }
     .task { await unread.follow(model.client, Api.unreadCount, onError: model.handle) }
     .onChange(of: unread.value) { _, count in
       NSApp.dockTile.badgeLabel = (count ?? 0) > 0 ? String(Int(count ?? 0)) : nil
     }
   }
-
-  @ViewBuilder
-  private func sidebar(now: Date) -> some View {
-    switch meetings.state {
-    case .loading:
-      ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-    case .failed(let error):
-      Problem(title: "Couldn't load meetings", message: Failure.message(error))
-    case .loaded(let page):
-      let agenda = Agenda(page.page, now: now)
-      if agenda.isEmpty {
-        ContentUnavailableView(
-          "Nothing coming up", systemImage: "calendar",
-          description: Text("Schedule meetings on the web. They show up here."))
-      } else {
-        List(selection: $selection) {
-          section("Live now", agenda.live, now: now)
-          section("Needs your reply", agenda.needsReply, now: now)
-          section("Coming up", agenda.comingUp, now: now)
-        }
-        .listStyle(.sidebar)
-      }
-    }
-  }
-
-  @ViewBuilder
-  private func section(_ title: String, _ items: [MyMeeting], now: Date) -> some View {
-    if !items.isEmpty {
-      Section(title) {
-        ForEach(items) { meeting in
-          MeetingRow(meeting: meeting, now: now).tag(meeting.code)
-        }
-      }
-    }
-  }
 }
 
-struct MeetingRow: View {
-  let meeting: MyMeeting
+private struct Sidebar: View {
+  let meetings: [MyMeeting]
   let now: Date
+  @Environment(AppModel.self) private var model
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 2) {
-      HStack(spacing: 6) {
-        if meeting.isLive {
-          Text("LIVE")
-            .font(.caption2.bold())
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1)
-            .background(.red, in: .capsule)
-            .foregroundStyle(.white)
+    let agenda = Agenda(meetings, now: now)
+    let navigator = model.navigator
+    List(selection: Binding(get: { navigator.route }, set: { navigator.select($0) })) {
+      Label("Home", systemImage: "house").tag(Route.home)
+      if !agenda.live.isEmpty {
+        Section("Live now") {
+          ForEach(agenda.live) { meeting in
+            SidebarRow(meeting: meeting, detail: "\(meeting.peopleInCall) in the call", live: true)
+              .tag(Route.meeting(meeting.code))
+          }
         }
-        Text(meeting.title).lineLimit(1)
       }
-      Text(Schedule.summary(start: meeting.start, end: meeting.end, repeats: meeting.repeats, now: now))
-        .font(.caption)
-        .foregroundStyle(.secondary)
+      if !agenda.upcoming.isEmpty {
+        Section("Coming up") {
+          ForEach(agenda.upcoming.prefix(6)) { meeting in
+            SidebarRow(
+              meeting: meeting,
+              detail: "\(Clock.dayLabel(meeting.start, now: now)) · \(Clock.time(meeting.start))",
+              live: false
+            )
+            .tag(Route.meeting(meeting.code))
+          }
+        }
+      }
     }
-    .padding(.vertical, 2)
+    .listStyle(.sidebar)
   }
 }
 
-enum Schedule {
-  static func summary(start: Date, end: Date, repeats: Bool, now: Date) -> String {
-    let times = "\(start.formatted(date: .omitted, time: .shortened)) – \(end.formatted(date: .omitted, time: .shortened))"
-    if repeats { return "Repeats · \(times)" }
-    let calendar = Calendar.current
-    if calendar.isDate(start, inSameDayAs: now) { return "Today · \(times)" }
-    if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now),
-      calendar.isDate(start, inSameDayAs: tomorrow)
-    {
-      return "Tomorrow · \(times)"
+private struct SidebarRow: View {
+  let meeting: MyMeeting
+  let detail: String
+  let live: Bool
+
+  var body: some View {
+    HStack(spacing: 8) {
+      if live { LiveDot() } else { KindDot(meeting.kind) }
+      VStack(alignment: .leading, spacing: 1) {
+        Text(meeting.title).lineLimit(1)
+        Text(detail).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+      }
     }
-    return "\(start.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())) · \(times)"
   }
 }

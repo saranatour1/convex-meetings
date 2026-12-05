@@ -16,6 +16,7 @@ final class AppModel {
 
   let config: AppConfig
   let client: ConvexClientWithAuth<TokenBundle>
+  let navigator = Navigator()
   var phase: Phase = .starting
   var waiting: Waiting?
   var signInError: String?
@@ -72,6 +73,7 @@ final class AppModel {
     cancelSignIn()
     await client.logout()
     NSApp.dockTile.badgeLabel = nil
+    navigator.route = .home
     phase = .signedOut
   }
 

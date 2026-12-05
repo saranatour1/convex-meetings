@@ -37,3 +37,17 @@ final class Live<Value: Decodable> {
     }
   }
 }
+
+enum Once {
+  static func value<Value: Decodable>(
+    _ client: ConvexClient,
+    _ name: String,
+    _ args: [String: ConvexEncodable?]? = nil,
+    as type: Value.Type = Value.self
+  ) async throws -> Value {
+    for try await next in client.subscribe(to: name, with: args, yielding: Value.self).values {
+      return next
+    }
+    throw CancellationError()
+  }
+}

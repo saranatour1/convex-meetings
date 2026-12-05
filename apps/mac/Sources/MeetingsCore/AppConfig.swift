@@ -34,6 +34,28 @@ public struct AppConfig: Sendable, Equatable {
     return components.url!
   }
 
+  public func pageURL(code: String) -> URL {
+    page("/meetings/\(code)")
+  }
+
+  public func shareLink(code: String) -> URL {
+    page("/m/\(code)")
+  }
+
+  public func roomLink(code: String) -> URL {
+    page("/rooms/\(code)")
+  }
+
+  public func recapURL(code: String, number: Int) -> URL {
+    page("/meetings/\(code)/recaps/\(number)")
+  }
+
+  public func page(_ path: String) -> URL {
+    var components = URLComponents(url: siteURL, resolvingAgainstBaseURL: false)!
+    components.path = path
+    return components.url!
+  }
+
   public func passkeyURL(ticket: String) -> URL {
     var components = URLComponents(url: siteURL, resolvingAgainstBaseURL: false)!
     components.path = "/native/passkey"
