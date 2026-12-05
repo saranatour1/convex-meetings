@@ -6,7 +6,7 @@ Every release of convex-meetings, newest first. Entries follow [Keep a Changelog
 
 ### Added
 
-- A native Mac app (`apps/mac`) on the Convex Swift client: sign in with Google, GitHub or a development email; start, join or schedule meetings from a home page like the website's; open each meeting's overview, chat, transcript and recaps; and join calls in their own window with a native lobby, dock and side panels
+- A native Mac app (`apps/mac`) on the Convex Swift client: sign in with Google, GitHub or a development email; start, join or schedule meetings from a home page like the website's; see them in a week or month calendar and drag your own to new times; open each meeting's overview, chat, transcript and recaps; and join calls in their own window with a native lobby, dock and side panels
 - Google and GitHub sign-in can return to the Mac app on `http://127.0.0.1:43117`
 - `/native/passkey` lets the Mac app's session pass the passkey step in the browser with a one-time link
 

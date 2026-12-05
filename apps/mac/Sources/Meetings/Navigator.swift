@@ -1,7 +1,10 @@
+import Foundation
+import MeetingsCore
 import Observation
 
 enum Route: Hashable {
   case home
+  case calendar
   case meeting(String)
 }
 
@@ -25,6 +28,9 @@ enum MeetingTab: String, CaseIterable, Identifiable {
 final class Navigator {
   var route: Route? = .home
   var tab: MeetingTab = .overview
+  var calendarMode: CalendarMode = .week
+  var calendarDate: Date = .now
+  var showDeclined = false
 
   func open(_ code: String, tab: MeetingTab = .overview) {
     self.tab = tab

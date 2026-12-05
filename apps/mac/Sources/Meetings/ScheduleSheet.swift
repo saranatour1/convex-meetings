@@ -6,6 +6,7 @@ import SwiftUI
 struct ScheduleSheet: View {
   let org: Org
   let viewerId: String?
+  let onCreated: ((String) -> Void)?
   @Environment(AppModel.self) private var model
   @Environment(\.dismiss) private var dismiss
   @State private var members = Live<Page<OrgMember>>()
@@ -18,13 +19,17 @@ struct ScheduleSheet: View {
   @State private var saving = false
   @State private var error: String?
 
-  init(org: Org, viewerId: String?, settings: UserSettings?) {
+  init(
+    org: Org, viewerId: String?, settings: UserSettings?, start: Date? = nil,
+    onCreated: ((String) -> Void)? = nil
+  ) {
     self.org = org
     self.viewerId = viewerId
+    self.onCreated = onCreated
     _kind = State(initialValue: settings?.defaultKind ?? .groupCall)
     _minutes = State(initialValue: Int(settings?.defaultMinutes ?? 30))
     _recap = State(initialValue: settings?.defaultRecap ?? true)
-    _start = State(initialValue: Self.nextSlot(after: .now))
+    _start = State(initialValue: start.flatMap { $0 > .now ? $0 : nil } ?? Self.nextSlot(after: .now))
   }
 
   var body: some View {
@@ -139,7 +144,7 @@ struct ScheduleSheet: View {
           "timeZone": TimeZone.current.identifier,
           "inviteeIds": invitees.sorted().map { $0 as ConvexEncodable? },
         ])
-      model.navigator.open(created.code)
+      if let onCreated { onCreated(created.code) } else { model.navigator.open(created.code) }
       dismiss()
     } catch {
       self.error = Failure.message(error)

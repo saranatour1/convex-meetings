@@ -20,6 +20,12 @@ struct HomeView: View {
       switch model.navigator.route {
       case .meeting(let code):
         MeetingView(code: code).id(code)
+      case .calendar:
+        CalendarPage(
+          meetings: meetings.value?.page ?? [],
+          org: Org.active(orgs.value?.page ?? [], settings: settings.value),
+          viewer: viewer.value ?? nil,
+          settings: settings.value)
       case .home, nil:
         HomePage(
           meetings: meetings.state,
@@ -44,7 +50,7 @@ struct HomeView: View {
     }
     .task {
       await meetings.follow(
-        model.client, Api.myMeetings, ["paginationOpts": Api.page(100)], onError: model.handle)
+        model.client, Api.myMeetings, ["paginationOpts": Api.page(200)], onError: model.handle)
     }
     .task { await viewer.follow(model.client, Api.viewer) }
     .task { await settings.follow(model.client, Api.settings, onError: model.handle) }
@@ -69,6 +75,7 @@ private struct Sidebar: View {
     let navigator = model.navigator
     List(selection: Binding(get: { navigator.route }, set: { navigator.select($0) })) {
       Label("Home", systemImage: "house").tag(Route.home)
+      Label("Calendar", systemImage: "calendar").tag(Route.calendar)
       if !agenda.live.isEmpty {
         Section("Live now") {
           ForEach(agenda.live) { meeting in

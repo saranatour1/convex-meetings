@@ -13,6 +13,7 @@ public enum Api {
   public static let create = "api/meetings:create"
   public static let cancel = "api/meetings:cancel"
   public static let newLink = "api/meetings:newLink"
+  public static let reschedule = "api/meetings:reschedule"
   public static let join = "api/meetings:join"
   public static let messages = "api/messages:list"
   public static let send = "api/messages:send"
