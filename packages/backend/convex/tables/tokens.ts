@@ -6,6 +6,7 @@ export const zToken = z.object({
   value: z.string().min(32),
   expiresAt: z.number(),
   guestId: zid("meetingGuests").optional(),
+  session: z.object({ userId: zid("users"), sessionId: z.string() }).optional(),
 });
 
 export const tokens = defineTable(zodToConvexFields(zToken.shape))

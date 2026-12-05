@@ -8,7 +8,8 @@ import { publicQuery } from "../lib/functions";
 import { devEmailSignInOn } from "../models/passkeys";
 
 const userCallbacks = internal.internal.users;
-const allowedRedirectOrigins = [env.SITE_URL];
+const MAC_APP_ORIGIN = "http://127.0.0.1:43117";
+const allowedRedirectOrigins = [env.SITE_URL, MAC_APP_ORIGIN];
 
 const auth = setupConvexAuth({ component: components.auth });
 export const { signOut, refreshSession, isAuthenticated } = auth;

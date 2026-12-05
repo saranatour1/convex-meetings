@@ -24,6 +24,7 @@ import { Route as GuestSecretRouteImport } from './routes/guest.$secret'
 import { Route as InviteSecretRouteImport } from './routes/invite.$secret'
 import { Route as JoinSecretRouteImport } from './routes/join.$secret'
 import { Route as MCodeRouteImport } from './routes/m.$code'
+import { Route as NativePasskeyRouteImport } from './routes/native.passkey'
 import { Route as RoomsIndexRouteImport } from './routes/rooms.index'
 import { Route as RoomsCodeRouteImport } from './routes/rooms.$code'
 import { Route as AppMeetingsIndexRouteImport } from './routes/_app/meetings.index'
@@ -111,6 +112,11 @@ const MCodeRoute = MCodeRouteImport.update({
   path: '/m/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
+const NativePasskeyRoute = NativePasskeyRouteImport.update({
+  id: '/native/passkey',
+  path: '/native/passkey',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RoomsIndexRoute = RoomsIndexRouteImport.update({
   id: '/rooms/',
   path: '/rooms/',
@@ -188,6 +194,7 @@ export interface FileRoutesByFullPath {
   '/invite/$secret': typeof InviteSecretRoute
   '/join/$secret': typeof JoinSecretRoute
   '/m/$code': typeof MCodeRoute
+  '/native/passkey': typeof NativePasskeyRoute
   '/rooms/$code': typeof RoomsCodeRoute
   '/rooms/': typeof RoomsIndexRoute
   '/meetings/$code': typeof AppMeetingsCodeRoute
@@ -215,6 +222,7 @@ export interface FileRoutesByTo {
   '/invite/$secret': typeof InviteSecretRoute
   '/join/$secret': typeof JoinSecretRoute
   '/m/$code': typeof MCodeRoute
+  '/native/passkey': typeof NativePasskeyRoute
   '/rooms/$code': typeof RoomsCodeRoute
   '/rooms': typeof RoomsIndexRoute
   '/meetings/$code': typeof AppMeetingsCodeRoute
@@ -245,6 +253,7 @@ export interface FileRoutesById {
   '/invite/$secret': typeof InviteSecretRoute
   '/join/$secret': typeof JoinSecretRoute
   '/m/$code': typeof MCodeRoute
+  '/native/passkey': typeof NativePasskeyRoute
   '/rooms/$code': typeof RoomsCodeRoute
   '/rooms/': typeof RoomsIndexRoute
   '/_app/meetings/$code': typeof AppMeetingsCodeRoute
@@ -275,6 +284,7 @@ export interface FileRouteTypes {
     | '/invite/$secret'
     | '/join/$secret'
     | '/m/$code'
+    | '/native/passkey'
     | '/rooms/$code'
     | '/rooms/'
     | '/meetings/$code'
@@ -302,6 +312,7 @@ export interface FileRouteTypes {
     | '/invite/$secret'
     | '/join/$secret'
     | '/m/$code'
+    | '/native/passkey'
     | '/rooms/$code'
     | '/rooms'
     | '/meetings/$code'
@@ -331,6 +342,7 @@ export interface FileRouteTypes {
     | '/invite/$secret'
     | '/join/$secret'
     | '/m/$code'
+    | '/native/passkey'
     | '/rooms/$code'
     | '/rooms/'
     | '/_app/meetings/$code'
@@ -354,6 +366,7 @@ export interface RootRouteChildren {
   InviteSecretRoute: typeof InviteSecretRoute
   JoinSecretRoute: typeof JoinSecretRoute
   MCodeRoute: typeof MCodeRoute
+  NativePasskeyRoute: typeof NativePasskeyRoute
   RoomsCodeRoute: typeof RoomsCodeRoute
   RoomsIndexRoute: typeof RoomsIndexRoute
   RoomsCodeRecapsNumberRoute: typeof RoomsCodeRecapsNumberRoute
@@ -464,6 +477,13 @@ declare module '@tanstack/react-router' {
       path: '/m/$code'
       fullPath: '/m/$code'
       preLoaderRoute: typeof MCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/native/passkey': {
+      id: '/native/passkey'
+      path: '/native/passkey'
+      fullPath: '/native/passkey'
+      preLoaderRoute: typeof NativePasskeyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/rooms/': {
@@ -612,6 +632,7 @@ const rootRouteChildren: RootRouteChildren = {
   InviteSecretRoute: InviteSecretRoute,
   JoinSecretRoute: JoinSecretRoute,
   MCodeRoute: MCodeRoute,
+  NativePasskeyRoute: NativePasskeyRoute,
   RoomsCodeRoute: RoomsCodeRoute,
   RoomsIndexRoute: RoomsIndexRoute,
   RoomsCodeRecapsNumberRoute: RoomsCodeRecapsNumberRoute,
